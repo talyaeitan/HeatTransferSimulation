@@ -1,7 +1,8 @@
+import os
 import sys
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt,  QTimer
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget)
-
+from body import Body
 
 class HeatTransfer(QWidget):
     def __init__(self) -> None:
@@ -12,10 +13,19 @@ class HeatTransfer(QWidget):
         self.setWindowTitle("Heat Transfer")
         self.setFixedSize(620, 460)
 
+        self.body1 = None
+        self.body2 = None
+        self.dt = 0.1 
+        self.elapsed_time = 0.0
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.timer_method)
+
         # left side (Body 1)
         self.left_slider = QSlider(Qt.Orientation.Vertical)
         self.left_slider.setRange(0, 200)
         self.left_slider.setValue(200)
+        self.left_slider.valueChanged.connect(self.left_temperature_changed)
 
         self.left_color_box = QLabel()
         self.left_color_box.setFixedSize(110, 190)
@@ -33,7 +43,6 @@ class HeatTransfer(QWidget):
         self.left_temp_spinbox.setSuffix(" °C")
         self.left_temp_spinbox.setReadOnly(True)
         self.left_temp_spinbox.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
-        self.left_temp_spinbox.setStyleSheet("background-color: lightgray;")
 
         left_temp_row = QHBoxLayout()
         left_temp_row.addWidget(QLabel("Temp."))
@@ -81,12 +90,22 @@ class HeatTransfer(QWidget):
 
         self.bridge_box = QLabel()
         self.bridge_box.setFixedSize(130, 24)
-        self.bridge_box.setStyleSheet("background-color: lightgray;")
 
+        self.time_spinbox = QDoubleSpinBox()
+        self.time_spinbox.setRange(0.0, 100000.0)
+        self.time_spinbox.setDecimals(2)
+        self.time_spinbox.setValue(0.00)
+        self.time_spinbox.setSuffix(" s")
+        self.time_spinbox.setReadOnly(True)
+        self.time_spinbox.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+
+        time_row = QHBoxLayout()
+        time_row.addWidget(QLabel("Time"))
+        time_row.addWidget(self.time_spinbox)
         self.start_button = QPushButton("Start")
         self.start_button.setCheckable(True)
+        self.start_button.toggled.connect(self.start_stop_button_method)
         self.start_button.setFixedSize(110, 40)
-        self.start_button.setStyleSheet("color: green;")
 
         self.graphs_button = QPushButton("Graphs")
         self.graphs_button.setFixedSize(110, 40)
@@ -96,7 +115,9 @@ class HeatTransfer(QWidget):
         center_layout.addWidget(cond_label)
         center_layout.addWidget(self.conductivity_spinbox)
         center_layout.addWidget(self.bridge_box)
-        center_layout.addSpacing(45)
+        center_layout.addSpacing(20)
+        center_layout.addLayout(time_row)
+        center_layout.addSpacing(20)
         center_layout.addWidget(self.start_button, alignment=Qt.AlignmentFlag.AlignCenter)
         center_layout.addWidget(self.graphs_button, alignment=Qt.AlignmentFlag.AlignCenter)
         center_layout.addStretch()
@@ -109,6 +130,7 @@ class HeatTransfer(QWidget):
         self.right_slider = QSlider(Qt.Orientation.Vertical)
         self.right_slider.setRange(0, 200)
         self.right_slider.setValue(0)
+        self.right_slider.valueChanged.connect(self.right_temperature_changed)
 
         right_top_layout = QHBoxLayout()
         right_top_layout.addWidget(self.right_color_box)
@@ -122,7 +144,6 @@ class HeatTransfer(QWidget):
         self.right_temp_spinbox.setSuffix(" °C")
         self.right_temp_spinbox.setReadOnly(True)
         self.right_temp_spinbox.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
-        self.right_temp_spinbox.setStyleSheet("background-color: lightgray;")
 
         right_temp_row = QHBoxLayout()
         right_temp_row.addWidget(self.right_temp_spinbox)
@@ -168,6 +189,83 @@ class HeatTransfer(QWidget):
 
         self.setLayout(main_layout)
 
+    def timer_method(self) -> None:
+        self.elapsed_time += self.dt
+        print(f"Elapsed time: {self.elapsed_time:.2f} s")
+        self.time_spinbox.setValue(self.elapsed_time)
+
+    def update_body_color(self, label: QLabel, temperature: float) -> None:
+        red = int(temperature * 255 / 200)
+        red = max(0, min(255, red))
+        label.setStyleSheet(f"background-color: rgb({red}, 0, 0);")
+
+    def left_temperature_changed(self) -> None:
+        temp = float(self.left_slider.value())
+        self.left_temp_spinbox.setValue(temp)
+        self.update_body_color(self.left_color_box, temp)
+
+    def right_temperature_changed(self) -> None:
+        temp = float(self.right_slider.value())
+        self.right_temp_spinbox.setValue(temp)
+        self.update_body_color(self.right_color_box, temp)
+
+    def set_controls_enabled(self, enabled: bool) -> None:
+        self.left_slider.setEnabled(enabled)
+        self.right_slider.setEnabled(enabled)
+        self.left_mass_spinbox.setEnabled(enabled)
+        self.left_hcap_spinbox.setEnabled(enabled)
+        self.right_mass_spinbox.setEnabled(enabled)
+        self.right_hcap_spinbox.setEnabled(enabled)
+        self.conductivity_spinbox.setEnabled(enabled)
+
+    def start_stop_button_method(self, checked: bool) -> None:
+        if checked:
+            self.start_button.setText("Stop")
+            self.elapsed_time = 0.0
+            self.time_spinbox.setValue(0.0)
+
+            self.body1 = Body(
+                self.left_mass_spinbox.value(),
+                self.left_hcap_spinbox.value(),
+                self.left_temp_spinbox.value(),
+                )
+            self.body2 = Body(
+                self.right_mass_spinbox.value(),
+                self.right_hcap_spinbox.value(),
+                self.right_temp_spinbox.value(),
+                )
+            self.set_controls_enabled(False)
+            self.timer.start(int(self.dt * 1000))
+        else:
+            self.start_button.setText("Start")
+            self.timer.stop()
+            self.set_controls_enabled(True)
+
+    def timer_method(self) -> None:
+        self.elapsed_time += self.dt
+        self.time_spinbox.setValue(self.elapsed_time)
+
+        k = self.conductivity_spinbox.value()
+        q = k * (self.body1.temperature - self.body2.temperature) * self.dt
+
+        t1 = self.body1.add_heat(-q)
+        t2 = self.body2.add_heat(q)
+
+        self.left_temp_spinbox.setValue(t1)
+        self.right_temp_spinbox.setValue(t2)
+        self.update_body_color(self.left_color_box, t1)
+        self.update_body_color(self.right_color_box, t2)
+
+        self.left_slider.blockSignals(True)
+        self.left_slider.setValue(round(t1))
+        self.left_slider.blockSignals(False)
+
+        self.right_slider.blockSignals(True)
+        self.right_slider.setValue(round(t2))
+        self.right_slider.blockSignals(False)
+
+        if round(t1, 1) == round(t2, 1):
+            self.start_button.setChecked(False)
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
