@@ -4,12 +4,16 @@ from PySide6.QtCore import Qt,  QTimer
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget)
 from body import Body
 from graph_window import GraphsWindow
+from about import AboutWindow
+
+
 
 class HeatTransfer(QWidget):
     def __init__(self):
         super().__init__()
         self.setupUI()
         self.graphs_window = GraphsWindow()
+        self.about_window = AboutWindow()
 
         self.time_history: list[float] = []
         self.body1_temp_history: list[float] = []
@@ -26,6 +30,14 @@ class HeatTransfer(QWidget):
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.timer_method)
+
+        self.about_button = QPushButton("About")
+        self.about_button.setFixedSize(75, 28)
+        self.about_button.clicked.connect(self.open_about_window)
+
+        top_bar = QHBoxLayout()
+        top_bar.addStretch()
+        top_bar.addWidget(self.about_button)
 
         # left side (Body 1)
         self.left_slider = QSlider(Qt.Orientation.Vertical)
@@ -186,15 +198,19 @@ class HeatTransfer(QWidget):
         right_layout.addLayout(right_hcap_row)
         right_layout.addStretch()
 
-        #main layout
-        main_layout = QHBoxLayout()
-        main_layout.setContentsMargins(25, 25, 25, 25)
-        main_layout.setSpacing(20)
-        main_layout.addLayout(left_layout)
-        main_layout.addLayout(center_layout)
-        main_layout.addLayout(right_layout)
+        columns_layout = QHBoxLayout()
+        columns_layout.setSpacing(20)
+        columns_layout.addLayout(left_layout)
+        columns_layout.addLayout(center_layout)
+        columns_layout.addLayout(right_layout)
 
-        self.setLayout(main_layout)
+        outer_layout = QVBoxLayout()
+        outer_layout.setContentsMargins(20, 12, 20, 20)
+        outer_layout.setSpacing(10)
+        outer_layout.addLayout(top_bar)
+        outer_layout.addLayout(columns_layout)
+
+        self.setLayout(outer_layout)
 
     def timer_method(self):
         self.elapsed_time += self.dt
@@ -288,6 +304,10 @@ class HeatTransfer(QWidget):
         )
         self.graphs_window.show()
         self.graphs_window.raise_()
+    
+    def open_about_window(self) -> None:
+        self.about_window.show()
+        self.about_window.raise_()
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
