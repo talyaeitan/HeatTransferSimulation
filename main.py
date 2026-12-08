@@ -3,13 +3,19 @@ import sys
 from PySide6.QtCore import Qt,  QTimer
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget)
 from body import Body
+from graph_window import GraphsWindow
 
 class HeatTransfer(QWidget):
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__()
         self.setupUI()
+        self.graphs_window = GraphsWindow()
 
-    def setupUI(self) -> None:
+        self.time_history: list[float] = []
+        self.body1_temp_history: list[float] = []
+        self.body2_temp_history: list[float] = []
+
+    def setupUI(self):
         self.setWindowTitle("Heat Transfer")
         self.setFixedSize(620, 460)
 
@@ -109,6 +115,7 @@ class HeatTransfer(QWidget):
 
         self.graphs_button = QPushButton("Graphs")
         self.graphs_button.setFixedSize(110, 40)
+        self.graphs_button.clicked.connect(self.open_graphs_window)
 
         center_layout = QVBoxLayout()
         center_layout.addSpacing(35)
@@ -189,27 +196,26 @@ class HeatTransfer(QWidget):
 
         self.setLayout(main_layout)
 
-    def timer_method(self) -> None:
+    def timer_method(self):
         self.elapsed_time += self.dt
-        print(f"Elapsed time: {self.elapsed_time:.2f} s")
         self.time_spinbox.setValue(self.elapsed_time)
 
-    def update_body_color(self, label: QLabel, temperature: float) -> None:
+    def update_body_color(self, label: QLabel, temperature: float):
         red = int(temperature * 255 / 200)
         red = max(0, min(255, red))
         label.setStyleSheet(f"background-color: rgb({red}, 0, 0);")
 
-    def left_temperature_changed(self) -> None:
+    def left_temperature_changed(self):
         temp = float(self.left_slider.value())
         self.left_temp_spinbox.setValue(temp)
         self.update_body_color(self.left_color_box, temp)
 
-    def right_temperature_changed(self) -> None:
+    def right_temperature_changed(self):
         temp = float(self.right_slider.value())
         self.right_temp_spinbox.setValue(temp)
         self.update_body_color(self.right_color_box, temp)
 
-    def set_controls_enabled(self, enabled: bool) -> None:
+    def set_controls_enabled(self, enabled: bool):
         self.left_slider.setEnabled(enabled)
         self.right_slider.setEnabled(enabled)
         self.left_mass_spinbox.setEnabled(enabled)
@@ -218,7 +224,7 @@ class HeatTransfer(QWidget):
         self.right_hcap_spinbox.setEnabled(enabled)
         self.conductivity_spinbox.setEnabled(enabled)
 
-    def start_stop_button_method(self, checked: bool) -> None:
+    def start_stop_button_method(self, checked: bool):
         if checked:
             self.start_button.setText("Stop")
             self.elapsed_time = 0.0
@@ -234,6 +240,9 @@ class HeatTransfer(QWidget):
                 self.right_hcap_spinbox.value(),
                 self.right_temp_spinbox.value(),
                 )
+            self.time_history = [0.0]
+            self.body1_temp_history = [self.body1.temperature]
+            self.body2_temp_history = [self.body2.temperature]
             self.set_controls_enabled(False)
             self.timer.start(int(self.dt * 1000))
         else:
@@ -241,7 +250,7 @@ class HeatTransfer(QWidget):
             self.timer.stop()
             self.set_controls_enabled(True)
 
-    def timer_method(self) -> None:
+    def timer_method(self):
         self.elapsed_time += self.dt
         self.time_spinbox.setValue(self.elapsed_time)
 
@@ -250,6 +259,10 @@ class HeatTransfer(QWidget):
 
         t1 = self.body1.add_heat(-q)
         t2 = self.body2.add_heat(q)
+
+        self.time_history.append(self.elapsed_time)
+        self.body1_temp_history.append(t1)
+        self.body2_temp_history.append(t2)
 
         self.left_temp_spinbox.setValue(t1)
         self.right_temp_spinbox.setValue(t2)
@@ -266,6 +279,15 @@ class HeatTransfer(QWidget):
 
         if round(t1, 1) == round(t2, 1):
             self.start_button.setChecked(False)
+    
+    def open_graphs_window(self):
+        self.graphs_window.set_data(
+            self.time_history,
+            self.body1_temp_history,
+            self.body2_temp_history,
+        )
+        self.graphs_window.show()
+        self.graphs_window.raise_()
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
