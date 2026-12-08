@@ -39,6 +39,7 @@ class GraphsWindow(QWidget):
         self.clear_button.clicked.connect(self.clear_plot)
 
         self.export_button = QPushButton("Export to CSV")
+        self.export_button.clicked.connect(self.export_to_csv)
 
         controls_layout = QVBoxLayout()
         controls_layout.addWidget(self.body_combo)
@@ -108,3 +109,19 @@ class GraphsWindow(QWidget):
         self.ax.clear()
         self.style_axes()
         self.canvas.draw()
+
+    def export_to_csv(self):
+        if not self.time_history:
+            QMessageBox.information(self, "No Data", "No simulation data available to export.")
+            return
+
+        csv_path = os.path.join(os.path.dirname(__file__), "heat_transfer_results.csv")
+        with open(csv_path, mode="w", newline="", encoding="utf-8-sig") as file:
+            writer = csv.writer(file)
+            writer.writerow(["Time (s)", "Body 1 Temperature (C)", "Body 2 Temperature (C)"])
+            for t, t1, t2 in zip(
+                self.time_history, self.body1_temp_history, self.body2_temp_history
+            ):
+                writer.writerow([round(t, 3), round(t1, 3), round(t2, 3)])
+
+        os.startfile(csv_path)
